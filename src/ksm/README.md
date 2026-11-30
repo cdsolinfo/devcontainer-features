@@ -7,7 +7,7 @@ Installs the Keeper Secrets Manager CLI (ksm) and reads ~/.keeper/keeper.ini thr
 
 ```json
 "features": {
-    "ghcr.io/cdsolinfo/devcontainer-features/ksm:1": {}
+    "ghcr.io/cdsolinfo/devcontainer-features/ksm:2": {}
 }
 ```
 
