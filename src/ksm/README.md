@@ -40,6 +40,7 @@ mappings are still initialized in login shells.
 Remove the former `config` option and any `KSM_CONFIG` forwarding from existing
 devcontainer configurations. Only use the mount with trusted containers.
 
+
 ---
 
 _Note: This file was auto-generated from the [devcontainer-feature.json](https://github.com/cdsolinfo/devcontainer-features/blob/main/src/ksm/devcontainer-feature.json).  Add additional notes to a `NOTES.md`._
