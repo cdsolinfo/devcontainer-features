@@ -1,7 +1,7 @@
 {
     "name": "Keeper Secrets Manager (KSM)",
     "id": "ksm",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "description": "Installs the Keeper Secrets Manager CLI (ksm) and reads ~/.keeper/keeper.ini through a read-only runtime mount.",
     "options": {
         "version": {
