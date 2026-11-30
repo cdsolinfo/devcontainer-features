@@ -1,7 +1,7 @@
 
 # Keeper Secrets Manager (KSM) (ksm)
 
-Installs the Keeper Secrets Manager CLI (ksm) and forwards KSM_CONFIG from the local host environment into the container.
+Installs the Keeper Secrets Manager CLI (ksm) and reads ~/.keeper/keeper.ini through a read-only runtime mount.
 
 ## Example Usage
 
@@ -16,10 +16,20 @@ Installs the Keeper Secrets Manager CLI (ksm) and forwards KSM_CONFIG from the l
 | Options Id | Description | Type | Default Value |
 |-----|-----|-----|-----|
 | version | Select the version of KSM CLI to install. Use 'latest' for the most recent version. | string | latest |
-| config | KSM_CONFIG value to forward into the container. Defaults to the local KSM_CONFIG environment variable. | string | ${localEnv:KSM_CONFIG} |
 | secrets | JSON object mapping environment variable names to Keeper secret references. Format: {ENV_VAR_NAME: keeper/uid/field}. Example: {JASYPT_ENCRYPTOR_PASSWORD: keeper/K9mZx8yW7vU6tS5rQ4pO3n/password} | string | - |
 
+The host's `${localEnv:HOME}/.keeper` directory is automatically mounted read-only
+at `/mnt/keeper`. Create `~/.keeper/keeper.ini` before starting the container and
+ensure it is readable by the container user (on Linux, user IDs may need to match).
+`KSM_INI_FILE` points to the mounted file; KSM uses its active profile.
 
+`install.sh` generates `entry-point.sh`, which checks access at container startup
+(warning if unreadable) and then executes the container command.
+No Keeper credentials are read or stored during the image build. Optional `secrets`
+mappings are still initialized in login shells.
+
+Remove the former `config` option and any `KSM_CONFIG` forwarding from existing
+devcontainer configurations. Only use the mount with trusted containers.
 
 ---
 

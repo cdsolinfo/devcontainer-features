@@ -2,7 +2,7 @@
     "name": "Keeper Secrets Manager (KSM)",
     "id": "ksm",
     "version": "1.0.0",
-    "description": "Installs the Keeper Secrets Manager CLI (ksm) and forwards KSM_CONFIG from the local host environment into the container.",
+    "description": "Installs the Keeper Secrets Manager CLI (ksm) and reads ~/.keeper/keeper.ini through a read-only runtime mount.",
     "options": {
         "version": {
             "type": "string",
@@ -12,11 +12,6 @@
             "default": "latest",
             "description": "Select the version of KSM CLI to install. Use 'latest' for the most recent version."
         },
-        "config": {
-            "type": "string",
-            "default": "${localEnv:KSM_CONFIG}",
-            "description": "KSM_CONFIG value to forward into the container. Defaults to the local KSM_CONFIG environment variable."
-        },
         "secrets": {
             "type": "string",
             "default": "",
@@ -24,6 +19,13 @@
         }
     },
 
+    "entrypoint": "/usr/local/share/ksm/entry-point.sh",
+    "containerEnv": {
+        "KSM_INI_FILE": "/mnt/keeper/keeper.ini"
+    },
+    "mounts": [
+        "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
+    ],
     "installsAfter": [
         "ghcr.io/devcontainers/features/python"
     ]
