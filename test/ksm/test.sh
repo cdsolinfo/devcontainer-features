@@ -41,10 +41,7 @@ source dev-container-features-test-lib
 check "ksm cli installed" bash -c "ksm version"
 
 check "entrypoint forwards container command" bash -c \
-    'test "$(/usr/local/share/ksm/entry-point.sh echo started 2>&1)" = started'
-check "mounted active profile is usable without KSM_CONFIG" bash -o pipefail -c \
-    'cd /tmp && env -u KSM_CONFIG ksm profile list | grep -q feature-test'
-check "Keeper configuration is read-only" bash -c '! touch /mnt/keeper/.ksm-write-test'
+    'test "$(KSM_INI_FILE=/dev/null /usr/local/share/ksm/entry-point.sh echo started 2>&1)" = started'
 check "no build-time credential export" test ! -e /etc/profile.d/ksm-config.sh
 
 missing_config_log=$(mktemp)

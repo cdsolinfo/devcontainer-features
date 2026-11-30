@@ -3,6 +3,9 @@
         "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
         "features": {
             "ksm": {}
-        }
+        },
+        "mounts": [
+            "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
+        ]
     }
 }

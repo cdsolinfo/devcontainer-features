@@ -23,9 +23,6 @@
     "containerEnv": {
         "KSM_INI_FILE": "/mnt/keeper/keeper.ini"
     },
-    "mounts": [
-        "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
-    ],
     "installsAfter": [
         "ghcr.io/devcontainers/features/python"
     ]

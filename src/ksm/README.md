@@ -18,8 +18,17 @@ Installs the Keeper Secrets Manager CLI (ksm) and reads ~/.keeper/keeper.ini thr
 | version | Select the version of KSM CLI to install. Use 'latest' for the most recent version. | string | latest |
 | secrets | JSON object mapping environment variable names to Keeper secret references. Format: {ENV_VAR_NAME: keeper/uid/field}. Example: {JASYPT_ENCRYPTOR_PASSWORD: keeper/K9mZx8yW7vU6tS5rQ4pO3n/password} | string | - |
 
-The host's `${localEnv:HOME}/.keeper` directory is automatically mounted read-only
-at `/mnt/keeper`. Create `~/.keeper/keeper.ini` before starting the container and
+Add this mount to your `devcontainer.json` to expose the host's
+`${localEnv:HOME}/.keeper` directory read-only at `/mnt/keeper`:
+
+```json
+"mounts": [
+    "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
+]
+```
+
+The Feature metadata schema does not support read-only mounts, so the mount must
+be declared in the consuming configuration. Create `~/.keeper/keeper.ini` before starting the container and
 ensure it is readable by the container user (on Linux, user IDs may need to match).
 `KSM_INI_FILE` points to the mounted file; KSM uses its active profile.
 

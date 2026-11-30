@@ -8,7 +8,7 @@ This repository hosts custom [dev container Features](https://containers.dev/imp
 
 Installs the [Keeper Secrets Manager CLI](https://docs.keeper.io/secrets-manager/secrets-manager/secrets-manager-command-line-interface) (`ksm`) and uses the host's `~/.keeper/keeper.ini` configuration.
 
-The feature automatically bind-mounts `${localEnv:HOME}/.keeper` at `/mnt/keeper` in read-only mode and sets `KSM_INI_FILE` to `/mnt/keeper/keeper.ini`. The generated `entry-point.sh` checks that the file is readable at container startup (warning only), then executes the container command; nothing is read during the image build. KSM uses the active profile in that file, including for the optional `secrets` mappings initialized in login shells.
+Add the read-only bind mount below to your `devcontainer.json`; the Feature metadata schema does not support read-only mounts. The feature sets `KSM_INI_FILE` to `/mnt/keeper/keeper.ini`. The generated `entry-point.sh` checks that the file is readable at container startup (warning only), then executes the container command; nothing is read during the image build. KSM uses the active profile in that file, including for the optional `secrets` mappings initialized in login shells.
 
 Create `~/.keeper/keeper.ini` on the host before starting the container and ensure the container user can read it. On Linux, the host and container user IDs may need to match. The bind mount requires this directory to be available on the Docker host.
 
@@ -19,7 +19,10 @@ Create `~/.keeper/keeper.ini` on the host before starting the container and ensu
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
     "features": {
         "ghcr.io/cdsolinfo/devcontainers/ksm:1": {}
-    }
+    },
+    "mounts": [
+        "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
+    ]
 }
 ```
 
