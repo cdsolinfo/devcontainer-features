@@ -5,15 +5,15 @@
 
 set -e
 
-# Optional: Import test library bundled with the devcontainer CLI
+bash "$(dirname "${BASH_SOURCE[0]}")/test.sh"
+
 source dev-container-features-test-lib
 
-# Feature-specific tests
-# The 'check' command comes from the dev-container-features-test-lib.
+check "mounted active profile is usable without KSM_CONFIG" bash -o pipefail -c \
+    'cd /tmp && env -u KSM_CONFIG ksm profile list | grep -q feature-test'
+check "Keeper configuration is read-only" bash -c \
+    'test -r /mnt/keeper/keeper.ini && ! touch /mnt/keeper/.ksm-write-test'
+check "entrypoint starts without warning with mounted configuration" bash -c \
+    'test "$(/usr/local/share/ksm/entry-point.sh echo started 2>&1)" = started'
 
-# Verify the KSM CLI is installed and accessible
-check "ksm cli installed" bash -c "ksm version"
-
-# Report results
-# If any of the checks above exited with a non-zero exit code, the test will fail.
 reportResults

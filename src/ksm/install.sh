@@ -4,13 +4,9 @@ set -e
 echo "Activating feature 'ksm'"
 
 VERSION=${VERSION:-latest}
-CONFIG=${CONFIG:-}
 SECRETS=${SECRETS:-}
 
 echo "KSM CLI version to install: $VERSION"
-if [ -n "$CONFIG" ]; then
-    echo "CONFIG found (length: ${#CONFIG})"
-fi
 if [ -n "$SECRETS" ]; then
     echo "SECRETS found: $SECRETS"
 else
@@ -29,27 +25,21 @@ echo "The effective dev container remoteUser's home directory is '$_REMOTE_USER_
 echo "The effective dev container containerUser is '$_CONTAINER_USER'"
 echo "The effective dev container containerUser's home directory is '$_CONTAINER_USER_HOME'"
 
-# Install pip if not already available
-if ! command -v pip3 > /dev/null 2>&1; then
-    echo "Installing pip..."
+# Install into a dedicated virtualenv: the system Python is "externally managed" (PEP 668) on
+# Ubuntu 24.04+/Debian 12+, and the KSM CLI pulls a newer pip that cannot replace Debian's own.
+KSM_VENV="/usr/local/share/ksm/venv"
+
+if ! command -v python3 > /dev/null 2>&1 || ! python3 -c "import ensurepip, venv" > /dev/null 2>&1; then
+    echo "Installing python3-venv..."
     apt-get update -y
-    apt-get install -y python3-pip
+    apt-get install -y --no-install-recommends python3 python3-venv
 fi
 
-# Upgrade pip to ensure we have a recent version that supports --break-system-packages
-echo "Upgrading pip..."
-pip3 install --upgrade pip
+python3 -m venv "$KSM_VENV"
+"$KSM_VENV/bin/pip" install --no-cache-dir --upgrade pip
 
-# Try to install with --break-system-packages flag (pip >= 23.3), fall back to without if not supported
 install_with_pip3() {
-    local package="$1"
-    if pip3 install --break-system-packages "$package" 2>/dev/null; then
-        return 0
-    else
-        echo "Installing $package without --break-system-packages flag..."
-        pip3 install "$package"
-        return $?
-    fi
+    "$KSM_VENV/bin/pip" install --no-cache-dir "$1"
 }
 
 # Install the Keeper Secrets Manager CLI
@@ -63,25 +53,23 @@ fi
 
 install_with_pip3 "json-repair"
 
+ln -sf "$KSM_VENV/bin/ksm" /usr/local/bin/ksm
+
 echo "KSM CLI installed successfully."
 
-# Set up KSM_CONFIG in the container if provided
-if [ -n "$CONFIG" ]; then
-    KSM_PROFILE_DIR="/etc/profile.d"
-    KSM_PROFILE_FILE="${KSM_PROFILE_DIR}/ksm-config.sh"
-    
-    mkdir -p "${KSM_PROFILE_DIR}"
-    
-    cat > "${KSM_PROFILE_FILE}" << EOF
-# Export KSM_CONFIG in the container (forwarded from host CONFIG)
-export KSM_CONFIG="$CONFIG"
-EOF
-    
-    chmod 644 "${KSM_PROFILE_FILE}"
-    echo "CONFIG forwarded - will be available as KSM_CONFIG in shell."
-else
-    echo "Note: CONFIG was not provided to the feature."
+# Keeper credentials are only available through the runtime bind mount.
+mkdir -p /usr/local/share/ksm
+cat > /usr/local/share/ksm/entry-point.sh << 'EOF'
+#!/bin/sh
+set -e
+
+if [ ! -r "${KSM_INI_FILE:-/mnt/keeper/keeper.ini}" ]; then
+    echo "Warning: Cannot read Keeper configuration. Ensure ~/.keeper/keeper.ini exists on the host and is readable by the container user." >&2
 fi
+
+exec "$@"
+EOF
+chmod 755 /usr/local/share/ksm/entry-point.sh
 
 # Set up Keeper Secrets initialization if provided
 if [ -n "$SECRETS" ]; then
@@ -90,7 +78,7 @@ if [ -n "$SECRETS" ]; then
     KSM_INIT_SCRIPT="${KSM_INIT_DIR}/ksm-init-secrets.py"
     
     cat > "${KSM_INIT_SCRIPT}" << PYSCRIPT
-#!/usr/bin/env python3
+#!${KSM_VENV}/bin/python
 from json_repair import repair_json
 import json
 import subprocess
