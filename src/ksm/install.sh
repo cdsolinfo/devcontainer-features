@@ -5,8 +5,18 @@ echo "Activating feature 'ksm'"
 
 VERSION=${VERSION:-latest}
 SECRETS=${SECRETS:-}
+CONFIGFILE=${CONFIGFILE:-/mnt/keeper/ksm-config.json}
+
+case "$CONFIGFILE" in
+    /*) ;;
+    *)
+        echo "Error: 'configFile' must be an absolute path inside the container, got: $CONFIGFILE" >&2
+        exit 1
+        ;;
+esac
 
 echo "KSM CLI version to install: $VERSION"
+echo "Keeper configuration file: $CONFIGFILE"
 if [ -n "$SECRETS" ]; then
     echo "SECRETS found: $SECRETS"
 else
@@ -53,18 +63,73 @@ fi
 
 install_with_pip3 "json-repair"
 
-ln -sf "$KSM_VENV/bin/ksm" /usr/local/bin/ksm
-
 echo "KSM CLI installed successfully."
 
-# Keeper credentials are only available through the runtime bind mount.
+# Keeper credentials are only available through the runtime bind mount: only the location of the
+# configuration file is stored in the image, as data so that any path can be used without quoting issues.
 mkdir -p /usr/local/share/ksm
+printf '%s\n' "$CONFIGFILE" > /usr/local/share/ksm/config-file-path
+chmod 644 /usr/local/share/ksm/config-file-path
+
+# 'ksm' is a wrapper that hands the configuration file to the CLI in memory, for that process only.
+rm -f /usr/local/bin/ksm
+cat > /usr/local/bin/ksm << 'EOF'
+#!/usr/local/share/ksm/venv/bin/python
+import base64
+import json
+import os
+import sys
+
+KSM_CLI = "/usr/local/share/ksm/venv/bin/ksm"
+CONFIG_FILE_PATH = "/usr/local/share/ksm/config-file-path"
+
+
+def config_file():
+    path = os.environ.get("KSM_CONFIG_FILE")
+    if not path:
+        with open(CONFIG_FILE_PATH, encoding="utf-8") as f:
+            path = f.read().rstrip("\n")
+    return path
+
+
+def load_config(path):
+    with open(path, encoding="utf-8-sig") as f:
+        content = f.read().strip()
+    if not content.startswith("{"):
+        encoded = "".join(content.split())
+        content = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode("utf-8")
+    if not isinstance(json.loads(content), dict):
+        raise ValueError("not a JSON object")
+    # Base64-encoded JSON is the only form accepted by every version of the CLI.
+    return base64.b64encode(content.encode("utf-8")).decode("ascii")
+
+
+def main():
+    path = config_file()
+    # Without a configuration file, the CLI falls back to its own lookup (KSM_INI_FILE, KSM_TOKEN, ...).
+    if not os.environ.get("KSM_CONFIG") and os.path.exists(path):
+        try:
+            os.environ["KSM_CONFIG"] = load_config(path)
+        except (OSError, ValueError) as e:
+            sys.exit(
+                f"Error: Cannot load Keeper configuration file '{path}': "
+                f"expected readable JSON or base64-encoded JSON ({e})."
+            )
+    os.execv(KSM_CLI, [KSM_CLI] + sys.argv[1:])
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod 755 /usr/local/bin/ksm
+
 cat > /usr/local/share/ksm/entry-point.sh << 'EOF'
 #!/bin/sh
 set -e
 
-if [ ! -r "${KSM_INI_FILE:-/mnt/keeper/keeper.ini}" ]; then
-    echo "Warning: Cannot read Keeper configuration. Ensure ~/.keeper/keeper.ini exists on the host and is readable by the container user." >&2
+config_file="${KSM_CONFIG_FILE:-$(cat /usr/local/share/ksm/config-file-path)}"
+if [ -z "${KSM_CONFIG:-}" ] && { [ ! -f "$config_file" ] || [ ! -r "$config_file" ]; }; then
+    echo "Warning: Cannot read Keeper configuration file '$config_file'. Mount a JSON or base64 configuration file readable by the container user at this path, or set the 'configFile' option or KSM_CONFIG_FILE to its location." >&2
 fi
 
 exec "$@"

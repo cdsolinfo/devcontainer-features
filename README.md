@@ -6,19 +6,19 @@ This repository hosts custom [dev container Features](https://containers.dev/imp
 
 ### `ksm` — Keeper Secrets Manager
 
-Installs the [Keeper Secrets Manager CLI](https://docs.keeper.io/secrets-manager/secrets-manager/secrets-manager-command-line-interface) (`ksm`) and uses the host's `~/.keeper/keeper.ini` configuration.
+Installs the [Keeper Secrets Manager CLI](https://docs.keeper.io/secrets-manager/secrets-manager/secrets-manager-command-line-interface) (`ksm`) and uses a Keeper configuration file, in JSON or base64 format, mounted from the host.
 
-Add the read-only bind mount below to your `devcontainer.json`; the Feature metadata schema does not support read-only mounts. The feature sets `KSM_INI_FILE` to `/mnt/keeper/keeper.ini`. The generated `entry-point.sh` checks that the file is readable at container startup (warning only), then executes the container command; nothing is read during the image build. KSM uses the active profile in that file, including for the optional `secrets` mappings initialized in login shells.
+Add the read-only bind mount below to your `devcontainer.json`; the Feature metadata schema does not support read-only mounts. By default the feature reads `/mnt/keeper/ksm-config.json`; set the `configFile` option (or the `KSM_CONFIG_FILE` environment variable at run time) to use another location, and mount the file there. The format, JSON or base64-encoded JSON, is detected from the content. The `ksm` command reads the file on each call and passes it to the CLI in memory, including for the optional `secrets` mappings initialized in login shells. The generated `entry-point.sh` checks that the file is readable at container startup (warning only), then executes the container command; nothing is read during the image build.
 
-Create `~/.keeper/keeper.ini` on the host before starting the container and ensure the container user can read it. On Linux, the host and container user IDs may need to match. The bind mount requires this directory to be available on the Docker host.
+Create `~/.keeper/ksm-config.json` on the host before starting the container, for example with `ksm profile export --file-format json --plain > ~/.keeper/ksm-config.json` (omit `--plain` for base64), and ensure the container user can read it. On Linux, the host and container user IDs may need to match. The bind mount requires this directory to be available on the Docker host.
 
-> **Security note:** Keeper credentials are never passed as Feature options or copied into Docker image layers. The running container can read the mounted credentials; only use this feature with trusted containers. Remove the former `config` option and any `KSM_CONFIG` forwarding from existing devcontainer configurations. If credentials were previously baked into an image, rotate them and remove the affected images and build caches.
+> **Security note:** Keeper credentials are never passed as Feature options or copied into Docker image layers. The running container can read the mounted credentials; only use this feature with trusted containers. `keeper.ini` is no longer read by default: export your profile to a configuration file instead. Remove the former `config` option and any `KSM_CONFIG` forwarding from existing devcontainer configurations. If credentials were previously baked into an image, rotate them and remove the affected images and build caches.
 
 ```jsonc
 {
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
     "features": {
-        "ghcr.io/cdsolinfo/devcontainers/ksm:1": {}
+        "ghcr.io/cdsolinfo/devcontainers/ksm:3": {}
     },
     "mounts": [
         "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
@@ -31,6 +31,7 @@ Create `~/.keeper/keeper.ini` on the host before starting the container and ensu
 | Option Id | Description | Type | Default |
 |-----------|-------------|------|---------|
 | `version` | Select the version of KSM CLI to install. Use `latest` for the most recent version. | string | `latest` |
+| `configFile` | Absolute path, inside the container, of the Keeper configuration file (JSON or base64-encoded JSON). Can be overridden at run time with `KSM_CONFIG_FILE`. | string | `/mnt/keeper/ksm-config.json` |
 | `secrets` | JSON object mapping environment variable names to `keeper/uid/field` references, initialized in login shells. | string | `""` |
 
 ## Repo and Feature Structure

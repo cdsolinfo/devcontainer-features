@@ -7,5 +7,16 @@
         "mounts": [
             "source=${localEnv:HOME}/.keeper,target=/mnt/keeper,type=bind,readonly"
         ]
+    },
+    "ksm_config_file": {
+        "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+        "features": {
+            "ksm": {
+                "configFile": "/opt/keeper/config.b64"
+            }
+        },
+        "mounts": [
+            "source=${localEnv:HOME}/.keeper/ksm-config.b64,target=/opt/keeper/config.b64,type=bind,readonly"
+        ]
     }
 }

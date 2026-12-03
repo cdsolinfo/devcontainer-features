@@ -1,8 +1,8 @@
 {
     "name": "Keeper Secrets Manager (KSM)",
     "id": "ksm",
-    "version": "2.0.0",
-    "description": "Installs the Keeper Secrets Manager CLI (ksm) and reads ~/.keeper/keeper.ini through a read-only runtime mount.",
+    "version": "3.0.0",
+    "description": "Installs the Keeper Secrets Manager CLI (ksm) and reads a JSON or base64 Keeper configuration file through a read-only runtime mount.",
     "options": {
         "version": {
             "type": "string",
@@ -12,6 +12,11 @@
             "default": "latest",
             "description": "Select the version of KSM CLI to install. Use 'latest' for the most recent version."
         },
+        "configFile": {
+            "type": "string",
+            "default": "/mnt/keeper/ksm-config.json",
+            "description": "Absolute path, inside the container, of the Keeper configuration file (JSON or base64-encoded JSON). Can be overridden at run time with the KSM_CONFIG_FILE environment variable."
+        },
         "secrets": {
             "type": "string",
             "default": "",
@@ -20,9 +25,6 @@
     },
 
     "entrypoint": "/usr/local/share/ksm/entry-point.sh",
-    "containerEnv": {
-        "KSM_INI_FILE": "/mnt/keeper/keeper.ini"
-    },
     "installsAfter": [
         "ghcr.io/devcontainers/features/python"
     ]
